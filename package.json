@@ -1,0 +1,22 @@
+{
+  "name": "pinti-logger",
+  "version": "0.1.0",
+  "description": "Makes logs smaller for LLMs, with nothing lost",
+  "keywords": ["logs", "llm", "tokens", "compression", "cli"],
+  "license": "MIT",
+  "author": "Melih Birim",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/melihbirim/pinti-logger.git"
+  },
+  "type": "module",
+  "exports": "./src/encode.js",
+  "bin": {
+    "pinti": "src/cli.js"
+  },
+  "files": ["src/encode.js", "src/cli.js"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "pintilogger",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-07-08",
+  "compatibility_flags": ["nodejs_compat"],
+  // Request logs hold metadata only; the Worker never logs a body.
+  "observability": { "enabled": true, "traces": { "enabled": true } }
+}
