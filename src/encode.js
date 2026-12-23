@@ -2,6 +2,13 @@ const TOKEN = /[^\s|=,;:()[\]{}"']+/g;
 const MAGIC = '#pintilogger/';
 export const HEADER =
   MAGIC +
+  '3 "=N xC text" is template N, used by C lines below it, until "=N" comes again. ' +
+  '"~" is a slot, "~2" repeats value 2 of the line. ' +
+  '"N v1 v2" is a log line: template N with its slots filled in order. ' +
+  '"!text" is a log line as is. Lines are in original order. ' +
+  'To count an event, add up C of every template that shows it, plus its "!" lines; if a slot decides it, count the lines with that value.';
+const HEADER_2 = // still decoded
+  MAGIC +
   '2 "=N text" defines template N, "~" marks a slot; a later "=N" replaces it from there on. ' +
   '"N v1 v2" is a log line: template N with its slots filled in order. ' +
   '"!text" is a log line as is. Lines are in original order.';
@@ -40,22 +47,61 @@ function bounds(rows, k) {
   if (/[\uD800-\uDBFF]/.test(first.charAt(left - 1))) left--;
   right = Math.min(right, min - left - 1);
   if (/[\uDC00-\uDFFF]/.test(first.charAt(first.length - right))) right--;
+  // A digit immediately following ~ is a format 3 backreference.
+  if (/\d/.test(first.charAt(first.length - right))) right = 0;
+  // Keep the final numeric component of structured identifiers intact.
+  if (left && /_\d+$/.test(first)) left = Math.min(left, first.lastIndexOf('_') + 1);
   return [left, right];
 }
 
+// Align columns first so a later repeat can prevent joining its source
+// with a neighbouring field. Positions refer to the final output cells.
 function plan(rows) {
-  const first = rows[0], slots = [];
-  let k = 0;
-  const template = first.raw.replace(TOKEN, value => {
-    const i = k++;
-    if (!value.includes('~') && rows.every(r => r.fields[i] === value)) return value;
+  const first = rows[0], twins = new Map();
+  const columns = first.fields.map((value, i) => {
+    if (!value.includes('~') && rows.every(r => r.fields[i] === value)) return null;
+    const key = value + ' ' + rows.at(-1).fields[i];
+    const source = twins.get(key);
+    if (source && rows.every(r => r.fields[i] === r.fields[source.i])) {
+      source.repeated = true;
+      return { source };
+    }
     const [left, right] = bounds(rows, i);
-    slots.push({ i, left, right });
-    return value.slice(0, left) + '~' + value.slice(value.length - right);
+    const column = { i, left, right };
+    twins.set(key, column);
+    return column;
   });
-  let score = cost(template) + 4 + rows.length * 2;
-  const values = rows.map(({ fields }) => slots.map(({ i, left, right }) => {
-    const s = fields[i], v = s.slice(left, s.length - right);
+
+  const slots = [];
+  let template = '', end = 0, k = 0;
+  for (const match of first.raw.matchAll(TOKEN)) {
+    const value = match[0], gap = first.raw.slice(end, match.index);
+    end = match.index + value.length;
+    const column = columns[k++];
+    if (!column) { template += gap + value; continue; }
+    const { source } = column;
+    const { left, right } = source ?? column;
+    const previous = columns[k - 2];
+    if (!source && !column.repeated && !left && previous && !previous.source &&
+        !previous.repeated && !previous.right && gap === ':') {
+      slots.at(-1).push(column);
+      template += value.slice(value.length - right);
+      continue;
+    }
+    if (!source) {
+      slots.push([column]);
+      column.position = slots.length;
+    }
+    template += gap + value.slice(0, left) + '~' + (source?.position ?? '') + value.slice(value.length - right);
+  }
+  template += first.raw.slice(end);
+  let score = cost(template) + 6 + rows.length * 2;
+  const values = rows.map(({ fields }) => slots.map(parts => {
+    let v = '';
+    for (const { i, left, right } of parts) {
+      const s = fields[i];
+      v += (v ? ':' : '') + s.slice(left, s.length - right);
+    }
     score += cost(' ' + v);
     return v;
   }));
@@ -121,7 +167,7 @@ export function encode(text) {
     if (!group) { out.push('!' + raw); continue; }
     if (!group.id) {
       group.id = nextId++;
-      out.push(`=${group.id} ${group.template}`);
+      out.push(`=${group.id} x${group.rows.length} ${group.template}`);
     }
     out.push([group.id, ...values].join(' '));
   }
@@ -132,19 +178,30 @@ export function encode(text) {
 export function decode(encoded) {
   if (!encoded.startsWith(MAGIC)) return encoded;
   const [header, ...rows] = encoded.split('\n');
-  if (header !== HEADER) throw new Error('not pintilogger/2 output');
+  if (header !== HEADER && header !== HEADER_2) throw new Error('unknown pintilogger format: it may come from a newer pinti-logger, so try updating');
   const templates = new Map(), out = [];
   for (const row of rows) {
     if (row[0] === '!') { out.push(row.slice(1)); continue; }
     if (row[0] === '=') {
-      const space = row.indexOf(' ');
-      templates.set(row.slice(1, space), row.slice(space + 1));
+      const space = row.indexOf(' '), text = row.slice(space + 1);
+      templates.set(row.slice(1, space), header === HEADER ? text.slice(text.indexOf(' ') + 1) : text);
       continue;
     }
     const [id, ...values] = row.split(' ');
     let i = 0;
-    out.push(templates.get(id).replace(/~/g, () => values[i++]));
+    // Format 3 reserves digits after a marker for repeated cells.
+    const template = templates.get(id);
+    if (template === undefined) throw new Error('unknown template ' + id);
+    const fill = position => {
+      const value = values[position ? Number(position) - 1 : i++];
+      if (value === undefined) throw new Error('missing value for template ' + id);
+      return value;
+    };
+    // Format 2 permits literal digits immediately after a slot.
+    out.push(header === HEADER_2
+      ? template.replace(/~/g, () => fill())
+      : template.replace(/~(\d*)/g, (_, position) => fill(position)));
+    if (i !== values.length) throw new Error('extra values for template ' + id);
   }
   return out.join('\n');
 }
-

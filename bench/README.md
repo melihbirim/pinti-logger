@@ -1,10 +1,12 @@
-# LogHub benchmark
+# Format 3 benchmark
 
-Each of the 16 [LogHub](https://github.com/logpai/loghub) 2k samples was encoded as a separate document. All 32,000 lines were included. Counts include headers, definitions, whitespace and original line endings. Each decoder restored both versions of every file byte for byte. Totals are weighted by token count. The comparison uses v0.1.3 at 7be7eba as the baseline.
+Each of the 16 [LogHub](https://github.com/logpai/loghub) 2k samples was encoded separately, including its original whitespace and line endings. The tables count complete documents including headers and definitions with tiktoken. Savings compare total combined output with raw tokens. The runtime uses a heuristic and has no tokenizer dependency.
 
-The runtime uses a heuristic to choose templates. The tables use actual tiktoken counts for the full output. They measure log content only. They do not measure chat framing, cached tokens, response quality, API prices or Claude token counts. Shared prefixes can split identifiers across definitions and rows. Check downstream answer quality before relying on the previous Claude results.
+The test compares v0.1.3 (7be7eba), adaptive discovery (b11abb0), PR #1 (f697109) and the combined implementation. All 32,000 lines round-tripped byte for byte in each version. The combined decoder also restored every earlier output. Older format 2 decoders cannot read format 3.
 
-With Node 24.24.0, the median time to encode the full corpus was 215.2 ms for v0.1.3 and 908.1 ms for adaptive discovery (one warm-up and five timed passes per encoder, alternating order, excluding I/O and tokenization).
+Combined output used 20.86% fewer o200k_base tokens than v0.1.3, 2.77% fewer than adaptive and 6.07% fewer than PR #1. PR #1 was smaller on HDFS, OpenStack and Thunderbird. Input token totals do not measure answer accuracy or total API spend.
+
+On Node 24.24.0 the full corpus took 180.5 ms on v0.1.3 and 724.9 ms on the combined encoder (median of five alternating trials after warm-up, excluding I/O and tokenization).
 
 ## Reproduce
 
@@ -19,45 +21,44 @@ Downloads are temporary and checked against SHA-256 hashes. If upstream changes 
 
 ## o200k_base
 
-| Sample | Raw | v0.1.3 | Adaptive | Saved vs raw | Saved vs v0.1.3 |
-|---|---:|---:|---:|---:|---:|
-| Android | 101,046 | 33,004 | 30,924 | 69.40% | 6.30% |
-| Apache | 64,500 | 20,983 | 19,006 | 70.53% | 9.42% |
-| BGL | 141,671 | 108,875 | 86,089 | 39.23% | 20.93% |
-| HDFS | 96,898 | 62,540 | 52,065 | 46.27% | 16.75% |
-| HPC | 45,422 | 32,269 | 24,322 | 46.45% | 24.63% |
-| Hadoop | 128,687 | 35,324 | 26,619 | 79.31% | 24.64% |
-| HealthApp | 72,555 | 35,691 | 31,358 | 56.78% | 12.14% |
-| Linux | 86,361 | 34,608 | 21,971 | 74.56% | 36.51% |
-| Mac | 110,735 | 70,560 | 62,970 | 43.13% | 10.76% |
-| OpenSSH | 84,716 | 31,181 | 24,058 | 71.60% | 22.84% |
-| OpenStack | 298,337 | 96,381 | 79,743 | 73.27% | 17.26% |
-| Proxifier | 88,691 | 43,628 | 36,608 | 58.72% | 16.09% |
-| Spark | 70,536 | 27,074 | 19,915 | 71.77% | 26.44% |
-| Thunderbird | 130,560 | 52,215 | 41,720 | 68.05% | 20.10% |
-| Windows | 86,625 | 34,887 | 28,604 | 66.98% | 18.01% |
-| Zookeeper | 108,318 | 35,109 | 27,995 | 74.15% | 20.26% |
-| Total | 1,715,658 | 754,329 | 613,967 | 64.21% | 18.61% |
+| Sample | Raw | v0.1.3 | Adaptive | PR #1 | Combined | Saved vs raw |
+|---|---:|---:|---:|---:|---:|---:|
+| Android | 101,046 | 33,004 | 30,924 | 34,757 | 31,010 | 69.31% |
+| Apache | 64,500 | 20,983 | 19,006 | 21,376 | 19,021 | 70.51% |
+| BGL | 141,671 | 108,875 | 86,089 | 74,480 | 71,934 | 49.22% |
+| HDFS | 96,898 | 62,540 | 52,065 | 49,323 | 50,430 | 47.96% |
+| HPC | 45,422 | 32,269 | 24,322 | 28,234 | 24,350 | 46.39% |
+| Hadoop | 128,687 | 35,324 | 26,619 | 29,814 | 26,812 | 79.16% |
+| HealthApp | 72,555 | 35,691 | 31,358 | 35,116 | 31,655 | 56.37% |
+| Linux | 86,361 | 34,608 | 21,971 | 31,197 | 21,812 | 74.74% |
+| Mac | 110,735 | 70,560 | 62,970 | 61,315 | 60,594 | 45.28% |
+| OpenSSH | 84,716 | 31,181 | 24,058 | 29,005 | 24,170 | 71.47% |
+| OpenStack | 298,337 | 96,381 | 79,743 | 78,345 | 79,776 | 73.26% |
+| Proxifier | 88,691 | 43,628 | 36,608 | 37,298 | 36,525 | 58.82% |
+| Spark | 70,536 | 27,074 | 19,915 | 25,386 | 20,251 | 71.29% |
+| Thunderbird | 130,560 | 52,215 | 41,720 | 38,648 | 41,821 | 67.97% |
+| Windows | 86,625 | 34,887 | 28,604 | 31,671 | 28,757 | 66.80% |
+| Zookeeper | 108,318 | 35,109 | 27,995 | 29,564 | 28,061 | 74.09% |
+| Total | 1,715,658 | 754,329 | 613,967 | 635,529 | 596,979 | 65.20% |
 
 ## cl100k_base
 
-| Sample | Raw | v0.1.3 | Adaptive | Saved vs raw | Saved vs v0.1.3 |
-|---|---:|---:|---:|---:|---:|
-| Android | 100,086 | 32,871 | 30,855 | 69.17% | 6.13% |
-| Apache | 65,360 | 20,996 | 19,030 | 70.88% | 9.36% |
-| BGL | 143,532 | 108,896 | 86,418 | 39.79% | 20.64% |
-| HDFS | 96,790 | 62,326 | 51,715 | 46.57% | 17.02% |
-| HPC | 45,241 | 32,240 | 24,302 | 46.28% | 24.62% |
-| Hadoop | 132,034 | 35,393 | 26,711 | 79.77% | 24.53% |
-| HealthApp | 73,834 | 35,685 | 31,362 | 57.52% | 12.11% |
-| Linux | 85,452 | 34,528 | 21,862 | 74.42% | 36.68% |
-| Mac | 110,501 | 70,397 | 62,867 | 43.11% | 10.70% |
-| OpenSSH | 84,121 | 31,169 | 24,060 | 71.40% | 22.81% |
-| OpenStack | 295,242 | 96,197 | 79,690 | 73.01% | 17.16% |
-| Proxifier | 90,678 | 43,908 | 36,763 | 59.46% | 16.27% |
-| Spark | 70,491 | 27,072 | 19,989 | 71.64% | 26.16% |
-| Thunderbird | 130,023 | 53,042 | 41,730 | 67.91% | 21.33% |
-| Windows | 87,734 | 34,886 | 28,616 | 67.38% | 17.97% |
-| Zookeeper | 108,915 | 35,149 | 28,052 | 74.24% | 20.19% |
-| Total | 1,720,034 | 754,755 | 614,022 | 64.30% | 18.65% |
-
+| Sample | Raw | v0.1.3 | Adaptive | PR #1 | Combined | Saved vs raw |
+|---|---:|---:|---:|---:|---:|---:|
+| Android | 100,086 | 32,871 | 30,855 | 34,659 | 30,943 | 69.08% |
+| Apache | 65,360 | 20,996 | 19,030 | 21,387 | 19,045 | 70.86% |
+| BGL | 143,532 | 108,896 | 86,418 | 74,540 | 72,229 | 49.68% |
+| HDFS | 96,790 | 62,326 | 51,715 | 49,105 | 50,080 | 48.26% |
+| HPC | 45,241 | 32,240 | 24,302 | 28,214 | 24,330 | 46.22% |
+| Hadoop | 132,034 | 35,393 | 26,711 | 29,858 | 26,904 | 79.62% |
+| HealthApp | 73,834 | 35,685 | 31,362 | 35,111 | 31,659 | 57.12% |
+| Linux | 85,452 | 34,528 | 21,862 | 31,146 | 21,703 | 74.60% |
+| Mac | 110,501 | 70,397 | 62,867 | 61,160 | 60,491 | 45.26% |
+| OpenSSH | 84,121 | 31,169 | 24,060 | 29,005 | 24,176 | 71.26% |
+| OpenStack | 295,242 | 96,197 | 79,690 | 78,388 | 79,723 | 73.00% |
+| Proxifier | 90,678 | 43,908 | 36,763 | 37,475 | 36,680 | 59.55% |
+| Spark | 70,491 | 27,072 | 19,989 | 25,387 | 20,325 | 71.17% |
+| Thunderbird | 130,023 | 53,042 | 41,730 | 38,648 | 41,836 | 67.82% |
+| Windows | 87,734 | 34,886 | 28,616 | 31,671 | 28,769 | 67.21% |
+| Zookeeper | 108,915 | 35,149 | 28,052 | 29,619 | 28,118 | 74.18% |
+| Total | 1,720,034 | 754,755 | 614,022 | 635,373 | 597,011 | 65.29% |

@@ -16,13 +16,17 @@
     "url": "git+https://github.com/melihbirim/pinti-logger.git"
   },
   "type": "module",
-  "exports": "./src/encode.js",
+  "exports": {
+    ".": "./src/encode.js",
+    "./pino": "./src/pino.js"
+  },
   "bin": {
     "pinti": "src/cli.js"
   },
   "files": [
     "src/encode.js",
-    "src/cli.js"
+    "src/cli.js",
+    "src/pino.js"
   ],
   "engines": {
     "node": ">=22"
