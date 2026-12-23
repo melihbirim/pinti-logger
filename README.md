@@ -27,7 +27,7 @@ After (a header line that explains the notation is left out here, and a log this
 
 This branch writes format 3 and reads formats 2 and 3. Older format 2 readers need upgrading before they can read new files. The encoder learns which fields change within groups of similarly structured lines and compares candidate templates using a token estimate. Slots may include only the changing part of a field.
 
-Across 32,000 LogHub lines the combined encoder used 596,979 o200k_base tokens, down from 754,329 on v0.1.3. Encoding the corpus took 725 ms versus 181 ms on the same machine. See the [four-way benchmark](bench/README.md) for per-file results and reproduction instructions. Run from this checkout to test the new code.
+Across 32,000 LogHub lines the combined encoder used 596,979 o200k_base tokens, down from 754,329 on v0.1.3. Encoding the corpus took 725 ms versus 181 ms on the same machine. These totals were measured at commit 8adfe97. Since then repeated stack frames get their own templates, and values are no longer cut where only a few characters would stay in the template, because Claude Haiku 5.5 then misread IP addresses. On 8 of the 16 samples that makes 273,048 tokens instead of 270,333. See the [four-way benchmark](bench/README.md) for per-file results and reproduction instructions. Run from this checkout to test the new code.
 
 ## Earlier format 2 results
 

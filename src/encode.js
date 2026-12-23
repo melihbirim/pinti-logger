@@ -15,15 +15,24 @@ const HEADER_2 = // still decoded
 
 // A cheap estimate for comparing partitions without a tokenizer dependency.
 // Numeric runs usually cost one token per three digits, even after a space.
+// This runs for every candidate, so it scans characters: a regular expression is much slower.
+const isDigit = c => c >= 48 && c <= 57;
+const isLetter = c => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+const isWord = c => isDigit(c) || isLetter(c);
 function cost(text) {
   let n = 0;
-  const parts = /[0-9]+| ?[a-zA-Z]+| +|./gs;
-  let match;
-  while ((match = parts.exec(text))) {
-    const part = match[0], code = part.charCodeAt(0);
-    if (code >= 48 && code <= 57) n += Math.ceil(part.length / 3);
-    else if (code >= 65 || (code === 32 && part.charCodeAt(1) >= 65)) n += Math.ceil(part.length / 6);
-    else n++;
+  for (let i = 0; i < text.length;) {
+    const start = i, c = text.charCodeAt(i++);
+    if (isDigit(c)) {
+      while (isDigit(text.charCodeAt(i))) i++;
+      n += Math.ceil((i - start) / 3);
+    } else if (isLetter(c) || (c === 32 && isLetter(text.charCodeAt(i)))) {
+      while (isLetter(text.charCodeAt(i))) i++;
+      n += Math.ceil((i - start) / 6);
+    } else {
+      if (c === 32) while (text.charCodeAt(i) === 32) i++;
+      n++;
+    }
   }
   return n;
 }
@@ -49,6 +58,12 @@ function bounds(rows, k) {
   if (/[\uDC00-\uDFFF]/.test(first.charAt(first.length - right))) right--;
   // A digit immediately following ~ is a format 3 backreference.
   if (/\d/.test(first.charAt(first.length - right))) right = 0;
+  // Do not cut through a word or number unless a good part of it stays visible. In "from 1~"
+  // readers overlook the 1 and report a wrong address, while a long timestamp is safe to cut.
+  const head = /[a-z\d]*$/i.exec(first.slice(0, left))[0].length;
+  if (head < 6 && rows.some(r => isWord(r.fields[k].charCodeAt(left)))) left -= head;
+  const tail = /^[a-z\d]*/i.exec(first.slice(first.length - right))[0].length;
+  if (right && tail < 6 && rows.some(r => isWord(r.fields[k].charCodeAt(r.fields[k].length - right - 1)))) right -= tail;
   // Keep the final numeric component of structured identifiers intact.
   if (left && /_\d+$/.test(first)) left = Math.min(left, first.lastIndexOf('_') + 1);
   return [left, right];
@@ -108,9 +123,41 @@ function plan(rows) {
   return { score, groups: [{ rows, template, values }] };
 }
 
+// A value that changes only now and then, such as a date or a container ID, is
+// dearer on every line than in a template that is written again at each change.
+// So also try one definition per run of lines in which such values stay the same.
+function planRuns(rows) {
+  const whole = plan(rows);
+  const definition = 2 * rows[0].raw.length; // values changing at different times each redefine
+  const steady = rows[0].fields.map((_, i) => i).filter(i => {
+    let changes = 0, size = 0;
+    for (let r = 0; r < rows.length; r++) {
+      const value = rows[r].fields[i];
+      size += value.length + 1;
+      if (r && value !== rows[r - 1].fields[i]) changes++;
+    }
+    return changes && changes * definition < size;
+  });
+  if (!steady.length) return whole;
+  const runs = [];
+  rows.forEach((row, r) => {
+    if (r && steady.every(i => row.fields[i] === rows[r - 1].fields[i])) runs.at(-1).push(row);
+    else runs.push([row]);
+  });
+  const family = {}; // the runs share one template number
+  let score = 0;
+  const groups = runs.flatMap(run => {
+    const planned = plan(run), raw = run.reduce((n, row) => n + row.cost, 0);
+    score += Math.min(planned.score, raw);
+    return planned.score < raw ? planned.groups.map(group => ({ ...group, family })) : [];
+  });
+  return score < whole.score ? { score, groups } : whole;
+}
+
 function add(map, key, row) {
-  if (!map.has(key)) map.set(key, []);
-  map.get(key).push(row);
+  const bucket = map.get(key);
+  if (bucket) bucket.push(row);
+  else map.set(key, [row]);
 }
 
 // Compare one broad template against narrower ones. Split on recurring
@@ -118,23 +165,29 @@ function add(map, key, row) {
 function discover(rows, depth = 0) {
   const raw = { score: rows.reduce((n, r) => n + r.cost, 0), groups: [] };
   if (rows.length < 2) return raw;
-  let best = plan(rows);
+  let best = planRuns(rows);
   if (raw.score <= best.score) best = raw;
   if (depth >= 6 || rows.length < 4) return best;
   let split, gain = 0;
   for (let i = 0; i < rows[0].fields.length; i++) {
     const parts = new Map();
-    for (const row of rows) {
-      add(parts, row.fields[i], row);
-      if (parts.size > 32) break;
-    }
-    if (parts.size < 2 || parts.size > 32) continue;
+    for (const row of rows) add(parts, row.fields[i], row);
+    if (parts.size < 2) continue;
+    // Values that repeat enough to pay for a definition get their own part, the rest stay
+    // together. Stack traces need this: many different frames, most of them repeated.
+    const own = [], rest = new Set();
     let saving = 0;
-    for (const [value, bucket] of parts) saving += (bucket.length - 1) * cost(' ' + value) - 5;
-    if (saving > gain) { gain = saving; split = parts; }
+    for (const [value, bucket] of parts) {
+      const saved = bucket.length > 1 ? (bucket.length - 1) * cost(' ' + value) - 5 : 0;
+      if (saved > 0) { saving += saved; own.push(bucket); } else rest.add(value);
+    }
+    if (saving > gain) {
+      gain = saving;
+      split = rest.size ? [...own, rows.filter(row => rest.has(row.fields[i]))] : own;
+    }
   }
   if (split) {
-    const children = [...split.values()].map(part => discover(part, depth + 1));
+    const children = split.map(part => discover(part, depth + 1));
     const score = children.reduce((n, p) => n + p.score, 0);
     if (score < best.score) return { score, groups: children.flatMap(p => p.groups) };
   }
@@ -166,7 +219,8 @@ export function encode(text) {
   for (const { raw, group, values } of lines) {
     if (!group) { out.push('!' + raw); continue; }
     if (!group.id) {
-      group.id = nextId++;
+      const family = group.family ?? group;
+      group.id = family.id ??= nextId++;
       out.push(`=${group.id} x${group.rows.length} ${group.template}`);
     }
     out.push([group.id, ...values].join(' '));

@@ -152,3 +152,24 @@ test('format 2 suffix digits are literal', () => {
   const header = '#pintilogger/2 "=N text" defines template N, "~" marks a slot; a later "=N" replaces it from there on. "N v1 v2" is a log line: template N with its slots filled in order. "!text" is a log line as is. Lines are in original order.';
   assert.equal(decode(header + '\n=1 abc~42\n1 xyz'), 'abcxyz42');
 });
+
+test('repeated stack frames each get a template, even when there are many different ones', () => {
+  const s = many(600, i => `\tat org.example.module${'abcdefghij'[i % 10]}.Handler${'klmnopqrst'[i % 50 / 5 | 0]}.run(Handler.java:${i % 50 + 100})`);
+  const packed = encode(s);
+  assert.ok(packed.length < s.length / 5, `${packed.length} of ${s.length}`);
+  assert.equal(decode(packed), s);
+});
+
+test('a value that rarely changes is written in the template, not on every line', () => {
+  const s = many(300, i => `2026-12-${10 + Math.floor(i / 100)} worker container_${7000 + Math.floor(i / 100)} finished step ${i}`);
+  const packed = encode(s);
+  assert.equal(packed.match(/^=1 x100 /gm).length, 3);
+  assert.equal(decode(packed), s);
+});
+
+test('a short start shared by different values is not cut off them', () => {
+  const s = many(200, i => `login from 1${10 + i % 89}.${i}.7.${i % 50} by a${'bcdefghijk'[i % 10]}${'lmnopqrstuv'[i % 11]} took ${i} ms`);
+  const packed = encode(s);
+  assert.match(packed, /^=1 x200 login from ~ by ~ took ~ ms$/m);
+  assert.equal(decode(packed), s);
+});
