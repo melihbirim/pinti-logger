@@ -52,3 +52,22 @@ test('fields separated by | are split', () => {
   roundtrip(s);
   assert.ok(encode(s).length < s.length * 0.5);
 });
+
+
+test('discovers alphabetic fields and keeps the v2 wire format', () => {
+  const s = Array.from({ length: 400 }, (_, i) =>
+    'INFO authentication succeeded for user' + String.fromCharCode(97 + i % 26, 97 + i % 17) + ' from internal gateway'
+  ).join('\n');
+  const packed = encode(s);
+  assert.ok(packed.startsWith(HEADER));
+  assert.ok(packed.length < s.length / 4);
+  assert.equal(decode(packed), s);
+});
+
+test('shared affixes preserve Unicode, markers and short values through UTF-8', () => {
+  const s = ['a😀b', 'a😃b', 'ab', 'aa~b', 'a🌟b', 'a~b', 'a𐀀b']
+    .map(x => 'INFO request completed successfully for ' + x).join('\n').repeat(100);
+  const packed = encode(s);
+  assert.ok(packed.startsWith(HEADER));
+  assert.equal(decode(Buffer.from(packed).toString()), s);
+});

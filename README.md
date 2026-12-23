@@ -21,7 +21,15 @@ After (a header line that explains the notation is left out here, and a log this
 1 45 103 29
 ```
 
-## Results
+## Adaptive discovery
+
+The encoder groups lines by separators and learns which fields vary, including alphabetic values. It compares shared templates with more specific ones using a lightweight token estimate. The v2 format stays compatible. A slot can represent part of a field, so read the literal prefix and suffix together with the value.
+
+On 16 LogHub samples (32,000 lines), this version used 613,967 tokens versus 754,329 for v0.1.3 and 1,715,658 raw, measured with o200k_base. Median encoding time increased from 215 to 908 ms for the corpus. See the [reproducible benchmark](bench/README.md).
+
+## Earlier results with the previous encoder
+
+The following Claude accuracy and pricing results predate adaptive discovery. They have not been repeated for this version.
 
 Real public logs from [LogHub](https://github.com/logpai/loghub), [JetBrains CI builds repair](https://huggingface.co/datasets/JetBrains-Research/lca-ci-builds-repair) and [flaws.cloud CloudTrail](https://huggingface.co/datasets/odemzkolo/flaws-cloudtrail-security-qa), read by Claude Sonnet 5.6:
 
