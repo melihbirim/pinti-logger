@@ -80,6 +80,27 @@ const compact = encode(rawLogText);
 decode(compact) === rawLogText; // true
 ```
 
+## Use with Pino (prototype)
+
+Keeps your normal log as it is, and remembers the last 1,000 lines in memory, including debug lines you do not store. When an error is logged, you get those lines as one compact text, ready for an LLM.
+
+```js
+import { writeFileSync } from 'node:fs';
+import pino from 'pino';
+import { recorder } from 'pinti-logger/pino';
+
+const log = pino({ level: 'debug' }, pino.multistream([
+  { level: 'info', stream: process.stdout },
+  { level: 'debug', stream: recorder({ onError: text => writeFileSync('last-error.pinti', text) }) },
+]));
+```
+
+- Options: `lines` (default 1000) and `level`, the Pino level number that counts as an error (default 50).
+- After each error it starts again from empty. If `onError` returns a promise, new errors are only remembered until it settles.
+- `onError` can run often. If it calls a paid model, add your own limit.
+- Debug lines can hold secrets. Pino's `redact` option also applies here.
+- The lines are lost if the process is killed or crashes without logging an error.
+
 ## Use as a Cloudflare Worker
 
 Clone this repo, then:
