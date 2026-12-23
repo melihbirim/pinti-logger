@@ -1,6 +1,6 @@
 {
   "name": "pinti-logger",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Makes logs smaller for LLMs, with nothing lost",
   "keywords": ["logs", "llm", "tokens", "compression", "cli"],
   "license": "MIT",
