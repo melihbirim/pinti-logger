@@ -15,11 +15,13 @@ Before:
 After (a header line that explains the notation is left out here, and a log this short would come back unchanged):
 
 ```text
-=1 2026-12-22T09:58:~ INFO order ~ accepted in ~ ms
+=1 x3 2026-12-22T09:58:~ INFO order ~ accepted in ~ ms
 1 43 101 36
 1 44 102 41
 1 45 103 29
 ```
+
+`x3` says three lines use that template, so a model can count events without missing a repeat far below. Similar lines, such as the same message for different users, share one template. The part that all values start with, such as `container_1445_~`, stays in the template too. A slot written `~2` repeats value 2 of the same line.
 
 ## Results
 
@@ -32,7 +34,7 @@ Real public logs from [LogHub](https://github.com/logpai/loghub), [JetBrains CI 
 | 5 failed GitHub Actions builds, asked twice | 44% | 42% | 34/34 | 34/34 |
 | AWS CloudTrail, 5 windows of 100 JSON events | 36% | 33% | 30/30 | 30/30 |
 
-This is a small test, so read the accuracy as equal, not better. Costs are list price.
+This is a small test, so read the accuracy as equal, not better. Costs are list price. Measured with format 2, which npm 0.1.0 writes. Format 3 has not had this full test yet; its output is smaller on all four of these logs, and a short check with Haiku and Sonnet found no mistakes that the raw log did not also cause.
 
 Good to know:
 
@@ -82,7 +84,7 @@ decode(compact) === rawLogText; // true
 
 ## Use with Pino (prototype)
 
-Keeps your normal log as it is, and remembers the last 1,000 lines in memory, including debug lines you do not store. When an error is logged, you get those lines as one compact text, ready for an LLM.
+Keeps your normal log as it is, and remembers the last 1,000 lines in memory, including debug lines you do not store. Shortly after an error is logged, you get those lines as one compact text, ready for an LLM.
 
 ```js
 import { writeFileSync } from 'node:fs';
@@ -95,11 +97,12 @@ const log = pino({ level: 'debug' }, pino.multistream([
 ]));
 ```
 
-- Options: `lines` (default 1000) and `level`, the Pino level number that counts as an error (default 50).
+- Options: `lines` (default 1000), `level`, the Pino level number that counts as an error (default 50), and `wait`, how many milliseconds to keep recording after an error (default 100). Apps often log which request failed just after the error itself.
+- If the app exits during the wait, `onError` runs at exit. Only synchronous work, such as `writeFileSync`, finishes there.
 - After each error it starts again from empty. If `onError` returns a promise, new errors are only remembered until it settles.
 - `onError` can run often. If it calls a paid model, add your own limit.
 - Debug lines can hold secrets. Pino's `redact` option also applies here.
-- The lines are lost if the process is killed or crashes without logging an error.
+- The lines are lost if the process is killed by a signal or crashes without logging an error.
 
 ## Use as a Cloudflare Worker
 
