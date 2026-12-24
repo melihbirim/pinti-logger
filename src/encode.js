@@ -217,7 +217,7 @@ export function encode(text) {
   const out = [HEADER];
   let nextId = 1;
   for (const { raw, group, values } of lines) {
-    if (!group) { out.push('!' + raw); continue; }
+    if (!group) { out.push(raw && '!' + raw); continue; } // a lone "!" at the end looks like a cut-off log
     if (!group.id) {
       const family = group.family ?? group;
       group.id = family.id ??= nextId++;
@@ -235,7 +235,7 @@ export function decode(encoded) {
   if (header !== HEADER && header !== HEADER_2) throw new Error('unknown pintilogger format: it may come from a newer pinti-logger, so try updating');
   const templates = new Map(), out = [];
   for (const row of rows) {
-    if (row[0] === '!') { out.push(row.slice(1)); continue; }
+    if (!row || row[0] === '!') { out.push(row.slice(1)); continue; } // older files write a blank line as "!"
     if (row[0] === '=') {
       const space = row.indexOf(' '), text = row.slice(space + 1);
       templates.set(row.slice(1, space), header === HEADER ? text.slice(text.indexOf(' ') + 1) : text);

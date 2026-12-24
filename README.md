@@ -27,7 +27,7 @@ After (a header line that explains the notation is left out here, and a log this
 
 This branch writes format 3 and reads formats 2 and 3. Older format 2 readers need upgrading before they can read new files. The encoder learns which fields change within groups of similarly structured lines and compares candidate templates using a token estimate. Slots may include only the changing part of a field.
 
-Across 32,000 LogHub lines the combined encoder used 596,979 o200k_base tokens, down from 754,329 on v0.1.3. Encoding the corpus took 725 ms versus 181 ms on the same machine. These totals were measured at commit 8adfe97. Since then repeated stack frames get their own templates, and values are no longer cut where only a few characters would stay in the template, because Claude Haiku 5.5 then misread IP addresses. On 8 of the 16 samples that makes 273,048 tokens instead of 270,333. See the [four-way benchmark](bench/README.md) for per-file results and reproduction instructions. Run from this checkout to test the new code.
+Across 32,000 LogHub lines the combined encoder used 598,053 o200k_base tokens, down from 754,329 on v0.1.3. Encoding the corpus took 350 ms versus 102 ms on the same machine. See the [four-way benchmark](bench/README.md) for per-file results and reproduction instructions. Run from this checkout to test the new code.
 
 ## Earlier format 2 results
 
@@ -46,6 +46,7 @@ Good to know:
 
 - The more a log repeats itself, the more you save. The five builds ranged from 21% to 65% lower cost. JSON events with random IDs, such as CloudTrail, save less.
 - With prompt caching, follow-up questions on the same log are cheap either way, so most of the saving is on the first one.
+- With Claude Haiku 5.5, 100 CloudTrail events cost an estimated 2.4 times more packed than raw (output priced at 5 times input): the answers were right, but it wrote 16,900 to 21,400 tokens instead of 2,600 to 3,900. Use Sonnet for JSON events like these, or send Haiku the raw log.
 - With Claude Haiku 4.5, answers got longer, so single questions on small logs can cost more than with raw logs.
 - Logs that would not get smaller, such as very short ones, come back unchanged.
 - It is for reading logs with an LLM. To store logs, plain zstd is simpler and nearly as small.
