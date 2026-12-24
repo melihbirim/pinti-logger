@@ -1,0 +1,50 @@
+--- a/src/encode.js
++++ b/src/encode.js
+@@ -15,15 +15,21 @@
+ 
+ // A cheap estimate for comparing partitions without a tokenizer dependency.
+ // Numeric runs usually cost one token per three digits, even after a space.
++function letter(c) {return c>=65&&c<=90||c>=97&&c<=122}
+ function cost(text) {
+-  let n = 0;
+-  const parts = /[0-9]+| ?[a-zA-Z]+| +|./gs;
+-  let match;
+-  while ((match = parts.exec(text))) {
+-    const part = match[0], code = part.charCodeAt(0);
+-    if (code >= 48 && code <= 57) n += Math.ceil(part.length / 3);
+-    else if (code >= 65 || (code === 32 && part.charCodeAt(1) >= 65)) n += Math.ceil(part.length / 6);
+-    else n++;
++  let n=0;
++  for(let i=0;i<text.length;) {
++    const start=i,c=text.charCodeAt(i++);
++    if(c>=48&&c<=57) {
++      while(text.charCodeAt(i)>=48&&text.charCodeAt(i)<=57)i++;
++      n+=Math.ceil((i-start)/3)
++    } else if(letter(c)||c===32&&letter(text.charCodeAt(i))) {
++      while(letter(text.charCodeAt(i)))i++;
++      n+=Math.ceil((i-start)/6)
++    } else {
++      if(c===32)while(text.charCodeAt(i)===32)i++;
++      n++;
++    }
+   }
+   return n;
+ }
+@@ -109,8 +115,7 @@
+ }
+ 
+ function add(map, key, row) {
+-  if (!map.has(key)) map.set(key, []);
+-  map.get(key).push(row);
++  const bucket=map.get(key); if(bucket) bucket.push(row); else map.set(key,[row]);
+ }
+ 
+ // Compare one broad template against narrower ones. Split on recurring
+@@ -123,6 +128,7 @@
+   if (depth >= 6 || rows.length < 4) return best;
+   let split, gain = 0;
+   for (let i = 0; i < rows[0].fields.length; i++) {
++    if (rows.every(r => r.fields[i] === rows[0].fields[i])) continue;
+     const parts = new Map();
+     for (const row of rows) {
+       add(parts, row.fields[i], row);

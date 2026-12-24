@@ -36,3 +36,13 @@ test('fails clearly', () => {
     assert.match(r.stderr.toString(), /^pinti: /);
   }
 });
+
+
+test('UTF-8 survives a shared high surrogate in changing emoji', () => {
+  const raw = Buffer.from(Array.from({ length: 100 }, (_, i) =>
+    'INFO payment processed for customer ' + (i % 2 ? '😀' : '😃') + i).join('\n'));
+  const packed = pinti([], raw);
+  assert.equal(packed.status, 0);
+  assert.ok(packed.stdout.toString().startsWith('#pintilogger/3'));
+  assert.deepEqual(pinti(['-d'], packed.stdout).stdout, raw);
+});
