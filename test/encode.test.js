@@ -63,6 +63,14 @@ test('each template says how many lines use it', () => {
   assert.deepEqual(counts, [[40, 40], [40, 40]]);
 });
 
+test('blank lines stay blank, also at the end', () => {
+  const s = Array.from({ length: 40 }, (_, i) => `order ${i} accepted by the shop\n`).join('\n') + '\n';
+  roundtrip(s);
+  assert.ok(encode(s).endsWith('1 39\n\n'));
+  assert.ok(!encode(s).split('\n').includes('!'));
+  assert.equal(decode(`${HEADER}\n!a\n!\n!`), 'a\n\n'); // written before blank lines stayed blank
+});
+
 test('still decodes format 2', () => {
   const header = '#pintilogger/2 "=N text" defines template N, "~" marks a slot; a later "=N" replaces it from there on. "N v1 v2" is a log line: template N with its slots filled in order. "!text" is a log line as is. Lines are in original order.';
   assert.equal(decode(`${header}\n=1 x2 order ~ done\n1 7\n!end`), 'x2 order 7 done\nend');
