@@ -25,9 +25,9 @@ After (a header line that explains the notation is left out here, and a log this
 
 ## Combined format 3 benchmark
 
-This branch writes format 3 and reads formats 2 and 3. Older format 2 readers need upgrading before they can read new files. The encoder learns which fields change within groups of similarly structured lines and compares candidate templates using a token estimate. Slots may include only the changing part of a field.
+PintiLogger writes format 3 and reads formats 2 and 3. Older format 2 readers need upgrading before they can read new files. The encoder learns which fields change within groups of similarly structured lines and compares candidate templates using a token estimate. Slots may include only the changing part of a field.
 
-Across 32,000 LogHub lines the combined encoder used 598,053 o200k_base tokens, down from 754,329 on v0.1.3. Encoding the corpus took 350 ms versus 102 ms on the same machine. See the [four-way benchmark](bench/README.md) for per-file results and reproduction instructions. Run from this checkout to test the new code.
+Across 32,000 LogHub lines the combined encoder used 598,053 o200k_base tokens, down from 754,329 on v0.1.3. Encoding the corpus took 350 ms versus 102 ms on the same machine. See the [four-way benchmark](bench/README.md) for per-file results and reproduction instructions.
 
 ## Earlier format 2 results
 
