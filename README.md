@@ -111,6 +111,60 @@ const log = pino({ level: 'debug' }, pino.multistream([
 - Debug lines can hold secrets. Pino's `redact` option also applies here.
 - The lines are lost if the process is killed by a signal or crashes without logging an error.
 
+## Use with Winston
+
+The same recorder as a Winston transport. `level` is a level name here, `error` by default.
+
+```js
+import winston from 'winston';
+import { recorder } from 'pinti-logger/winston';
+
+const rec = recorder({ level: 'warn', onError: text => console.log(text) });
+const log = winston.createLogger({
+  level: 'debug',
+  format: winston.format.combine(winston.format.errors({ stack: true }), winston.format.timestamp(), winston.format.json()),
+  transports: [new winston.transports.Console({ level: 'warn' }), rec],
+});
+```
+
+- The options and limits are the same as for Pino, and so is the Lambda setup below: create both inside the handler and call `await rec.end()` in `finally`.
+- After `end()` the recorder is detached from the logger, so create a new one to record again.
+- Set `level: 'debug'` on the logger itself. The recorder never sees lines below that level.
+
+## Use in AWS Lambda
+
+Log at debug level as in development, but only pay for it when a call fails. The debug lines stay in memory. A successful call drops them, a failed one writes them all as one packed text.
+
+```js
+import pino from 'pino';
+import { recorder } from 'pinti-logger/pino';
+
+export async function handler(event, context) {
+  const rec = recorder({ level: 40, onError: text => console.log(text) });
+  const log = pino({ level: 'debug', base: { requestId: context.awsRequestId } }, pino.multistream([
+    { level: 'warn', stream: process.stdout }, // stays normal JSON, for search and alarms
+    { level: 'debug', stream: rec },
+  ]));
+  // Lambda kills the process on timeout, so write the lines shortly before that.
+  const timer = setTimeout(() => log.warn('about to time out'), context.getRemainingTimeInMillis() - 500);
+  try {
+    return await login(event, log); // your code
+  } catch (err) {
+    log.error(err);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    await rec.end();
+  }
+}
+```
+
+- Create the recorder inside the handler. Lambda reuses the process, so a shared one also holds lines from earlier calls.
+- `level: 40` makes warnings trigger it too, such as a wrong password. Use 50 for errors only.
+- It pays off from about 20 lines per call. In a simulation, 50 debug lines shrank by 64%; 12 lines did not shrink at all.
+- The lines are lost if Lambda runs out of memory, or if code blocks the event loop until the timeout.
+- Each function only keeps its own lines. Successful calls write nothing, so log what you must keep, such as an audit event, separately.
+
 ## Use as a Cloudflare Worker
 
 Clone this repo, then:
