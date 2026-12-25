@@ -1,6 +1,6 @@
 {
   "name": "pinti-logger",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Makes logs smaller for LLMs, with nothing lost",
   "keywords": [
     "logs",
