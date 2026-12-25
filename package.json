@@ -18,7 +18,8 @@
   "type": "module",
   "exports": {
     ".": "./src/encode.js",
-    "./pino": "./src/pino.js"
+    "./pino": "./src/pino.js",
+    "./winston": "./src/winston.js"
   },
   "bin": {
     "pinti": "src/cli.js"
@@ -26,7 +27,9 @@
   "files": [
     "src/encode.js",
     "src/cli.js",
-    "src/pino.js"
+    "src/pino.js",
+    "src/recorder.js",
+    "src/winston.js"
   ],
   "engines": {
     "node": ">=22"
