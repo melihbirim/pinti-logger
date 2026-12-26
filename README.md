@@ -1,5 +1,7 @@
 # pinti-logger
 
+**Keep your logger. Give your LLM the whole log for about a third of the tokens, with nothing lost.**
+
 *Pinti* is Turkish for stingy. This tool is stingy with tokens: it rewrites logs into compact text that an LLM can read directly.
 
 Each repeated sentence is written once as a template. After that, only the values that change are written. Nothing is lost, so the original log can be rebuilt exactly.
@@ -51,9 +53,37 @@ Good to know:
 - Logs that would not get smaller, such as very short ones, come back unchanged.
 - It is for reading logs with an LLM. To store logs, plain zstd is simpler and nearly as small.
 
+## Compared with other tools
+
+The same 16 LogHub logs (32,000 lines), each tool run offline on one machine. Tokens are o200k_base:
+
+| Tool | Fewer tokens | Logs restored exactly | Time |
+|---|---|---|---|
+| **pinti** | **65%** | **16 of 16** | **103 ms** |
+| [logzip](https://pypi.org/project/logzip/) 2.2.0, lossless mode, 128 entries, 2 passes | 37% | 1 of 16 | 274 ms |
+| logzip 2.2.0, lossless mode, 512 entries, 3 passes | 42% | 1 of 16 | 404 ms |
+| [headroom](https://pypi.org/project/headroom-ai/) 0.46.0 | 51% | drops lines | 5,354 ms |
+| [codag-drain](https://github.com/codag-megalith/codag-drain) | 91% | summary only | 594 ms |
+| [logpare](https://www.npmjs.com/package/logpare) 0.1.0, detailed | 97% | summary only | 480 ms |
+
+Six more logs came back from logzip with only their Windows line endings changed. Others lost values: `sshd[24200]` came back as `sshd[PID]`.
+
+Claude Sonnet 5.6 then answered 8 exact questions about 600 lines of an SSH attack:
+
+| | Log tokens | Correct |
+|---|---|---|
+| Raw | 25,552 | 8/8 |
+| **pinti** | **7,943** | **8/8** |
+| logzip | 15,131 | 6/8 |
+| codag-drain | 2,494 | 1/8 |
+| headroom | 2,523 | 0/8 |
+| logpare | 968 | 0/8 |
+
+This is one run on one log, and exact questions favor lossless tools. headroom can also fetch dropped lines on request, which was not tested. For a quick overview of a huge log, a summary tool is smaller.
+
 ## Compared with codag-drain
 
-[codag-drain](https://github.com/codag-megalith/codag-drain) summarizes a log: line counts, a few samples and value ranges. It gets smaller, but the original cannot be rebuilt. Same 17 logs as above, same questions, one run each with Claude Sonnet 5.6:
+[codag-drain](https://github.com/codag-megalith/codag-drain) summarizes a log: line counts, a few samples and value ranges. It gets smaller, but the original cannot be rebuilt. Same 17 logs and questions as in the format 2 results, one run each with Claude Sonnet 5.6:
 
 | | Raw | pinti | codag-drain |
 |---|---|---|---|
