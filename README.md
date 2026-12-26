@@ -27,7 +27,7 @@ After (a header line that explains the notation is left out here, and a log this
 
 PintiLogger writes format 3 and reads formats 2 and 3. Older format 2 readers need upgrading before they can read new files. The encoder learns which fields change within groups of similarly structured lines and compares candidate templates using a token estimate. Slots may include only the changing part of a field.
 
-Across 32,000 LogHub lines the combined encoder used 598,053 o200k_base tokens, down from 754,329 on v0.1.3. Encoding the corpus took 350 ms versus 102 ms on the same machine. See the [four-way benchmark](bench/README.md) for per-file results and reproduction instructions.
+Across 32,000 LogHub lines the combined encoder used 598,053 o200k_base tokens, down from 754,329 on v0.1.3. Encoding the corpus took 105 ms, about the same as v0.1.3 and 3.3 times faster than the same encoder written in JavaScript. See the [four-way benchmark](bench/README.md) for per-file results and reproduction instructions.
 
 ## Earlier format 2 results
 
@@ -182,6 +182,8 @@ The Worker stores nothing and refuses every call until `ACCESS_KEY` is set. Limi
 ```sh
 npm test
 ```
+
+The encoder is written in Rust and runs as WebAssembly, so there is nothing to compile when you install it. After changing `rust/src`, run `npm run build`. The tests compare it with the original JavaScript encoder in `rust/reference.js`.
 
 ## License
 

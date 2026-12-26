@@ -6,7 +6,7 @@ The test compares v0.1.3 (7be7eba), adaptive discovery (b11abb0), PR #1 (f697109
 
 Combined output used 20.72% fewer o200k_base tokens than v0.1.3, 2.59% fewer than adaptive and 5.90% fewer than PR #1. PR #1 was smaller on HDFS, OpenStack and Thunderbird. The first combined version (8adfe97) used 596,979 tokens. The current one uses slightly more because it no longer cuts words and numbers where only a few characters would stay in the template: Claude Haiku 5.5 then misread IP addresses. Input token totals do not measure answer accuracy or total API spend.
 
-On Node 22.21.0 the full corpus took 102.1 ms on v0.1.3 and 349.5 ms on the combined encoder (median of five alternating trials after warm-up, excluding I/O and tokenization).
+On Node 22.21.0 the full corpus took 103 ms on v0.1.3, 350 ms on the combined encoder in JavaScript and 105 ms on the same encoder in Rust, which writes identical output (median of five alternating trials after warm-up, excluding I/O and tokenization).
 
 ## Reproduce
 

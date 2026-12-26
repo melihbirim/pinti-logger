@@ -16,6 +16,12 @@
     "url": "git+https://github.com/melihbirim/pinti-logger.git"
   },
   "type": "module",
+  "imports": {
+    "#core": {
+      "workerd": "./src/core.workerd.js",
+      "default": "./src/core.js"
+    }
+  },
   "exports": {
     ".": "./src/encode.js",
     "./pino": "./src/pino.js",
@@ -26,6 +32,9 @@
   },
   "files": [
     "src/encode.js",
+    "src/core.js",
+    "src/core.wasm",
+    "src/core.workerd.js",
     "src/cli.js",
     "src/pino.js",
     "src/recorder.js",
@@ -35,6 +44,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node rust/build-wasm.mjs"
   }
 }
