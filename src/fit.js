@@ -1,6 +1,6 @@
 import { encode } from './encode.js';
 
-const ERROR = /(error|exception)\b|\b(fail|failed|failure|fatal|panic(ked)?|traceback|assert\w*)\b|exit code [1-9]|"level":[56]0/i; // 50 and 60 are Pino's error levels
+const ERROR = /(error|exception)\b|(\b|\dm)(fail|failed|failure|fatal|panic(ked)?|traceback|assert\w*)\b|exit code [1-9]|"level":[56]0/i; // \dm ends a color code, 50 and 60 are Pino's error levels
 const TAIL = 10, AROUND = 3; // chosen on public CI logs, see bench/README.md
 
 // About how many tokens a model counts, set 10% high because tokenizers differ.

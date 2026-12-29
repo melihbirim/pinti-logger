@@ -57,8 +57,10 @@ test('works from the command line', () => {
   }
 });
 
-test('keeps a failed Go test', () => {
-  const go = lines.map(line => line.replace('ERROR', 'INFO').replace('failed', 'done'));
-  go[700] = '--- FAIL: TestCheckout (0.02s)';
-  assert.ok(decode(fit(go.join('\n'), 1000)).includes(go[700]));
+test('keeps a failed Go test, also in color', () => {
+  for (const failed of ['--- FAIL: TestCheckout (0.02s)', '\x1b[31mFAIL\x1b[0m cart.TestCheckout', '\x1b[1;31mfatal\x1b[0m: no space left']) {
+    const go = lines.map(line => line.replace('ERROR', 'INFO').replace('failed', 'done'));
+    go[700] = failed;
+    assert.ok(decode(fit(go.join('\n'), 1000)).includes(failed), failed);
+  }
 });
