@@ -62,3 +62,16 @@ Downloads are temporary and checked against SHA-256 hashes. If upstream changes 
 | Windows | 87,734 | 34,886 | 28,616 | 31,671 | 30,523 | 65.21% |
 | Zookeeper | 108,915 | 35,149 | 28,052 | 29,619 | 28,322 | 74.00% |
 | Total | 1,720,034 | 754,755 | 614,022 | 635,373 | 597,731 | 65.25% |
+
+## Token budget
+
+`--max-tokens` was checked on the 35 failed GitHub Actions builds of [LogDx-CI](https://github.com/eyuansu62/LogDx). Each comes with a list of facts that explain the failure. The table shows the average share of the critical ones still in the text. No model was asked, so this measures what is kept, not whether an answer is right. The line choice was tuned on the dev, v2/dev and stress sets (14 builds). These are the other 21:
+
+| Token budget | End of the raw log | `--max-tokens` | Builds better | Builds worse |
+|---:|---:|---:|---:|---:|
+| 3,000 | 48% | 75% | 8 | 2 |
+| 6,000 | 69% | 76% | 3 | 3 |
+| 12,000 | 76% | 84% | 3 | 3 |
+| 20,000 | 86% | 88% | 2 | 2 |
+
+The raw log was cut to the budget with o200k_base. pinti used its own estimate and stayed 7% or more below the budget every time. One change came after the first look at these 21 builds: lines with `FAIL`, as Go prints them, now count as errors. Before it, pinti kept 69% at 3,000 tokens and 72% at 6,000, and the other two rows were the same.

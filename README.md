@@ -108,6 +108,14 @@ pinti -d app.pinti > app.log          # restore exactly
 kubectl logs my-app | pinti | claude -p "Why did this fail?"
 ```
 
+Is the log too long for the model? Give a token budget:
+
+```sh
+pinti --max-tokens 6000 build.log | claude -p "Why did this build fail?"
+```
+
+A log that fits is packed whole. From a longer one, pinti keeps the end and the lines around errors, and marks every gap, such as `[pinti: lines 57 to 1290 left out]`. A note at the top says how many lines were kept and how many that look like errors were not. `pinti -d` then restores only the kept lines and these notes, so keep the original log. The budget is an estimate: against OpenAI's o200k_base tokenizer it stayed 7% or more below the limit, but other models count differently.
+
 It reads the whole log before writing, so it does not work with a live `tail -f`. It does not hide secrets: check the log before sending it to an LLM.
 
 ## Use as a library
@@ -117,6 +125,14 @@ import { encode, decode } from 'pinti-logger';
 
 const compact = encode(rawLogText);
 decode(compact) === rawLogText; // true
+```
+
+With a token budget, as with `--max-tokens` above:
+
+```js
+import { fit } from 'pinti-logger/fit';
+
+const prompt = fit(rawLogText, 6000); // may leave lines out, and says which
 ```
 
 ## Use with Pino (prototype)
