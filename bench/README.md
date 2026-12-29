@@ -62,3 +62,34 @@ Downloads are temporary and checked against SHA-256 hashes. If upstream changes 
 | Windows | 87,734 | 34,886 | 28,616 | 31,671 | 30,523 | 65.21% |
 | Zookeeper | 108,915 | 35,149 | 28,052 | 29,619 | 28,322 | 74.00% |
 | Total | 1,720,034 | 754,755 | 614,022 | 635,373 | 597,731 | 65.25% |
+
+## Token budget
+
+`--max-tokens` was checked on the 35 failed GitHub Actions builds of [LogDx-CI](https://github.com/eyuansu62/LogDx). Each comes with a list of facts that explain the failure. The table shows the average share of the critical ones still in the text, ignoring color codes. The line choice was tuned on the dev, v2/dev and stress sets (14 builds). These are the other 21:
+
+| Token budget | End of the raw log | `--max-tokens` | Builds better | Builds worse |
+|---:|---:|---:|---:|---:|
+| 3,000 | 48% | 77% | 9 | 2 |
+| 6,000 | 69% | 82% | 5 | 2 |
+| 12,000 | 76% | 90% | 5 | 2 |
+| 20,000 | 82% | 93% | 4 | 1 |
+
+The raw log was cut to the budget with o200k_base. pinti used its own estimate and stayed 7% or more below the budget every time.
+
+Two fixes came after the first look at these 21 builds, so they are not fully unseen: `FAIL`, as Go prints it, counts as an error, and so do error words right after a color code.
+
+### Does a model find the cause?
+
+Six of the 21 builds were picked at random. For each, one Claude Haiku 5.5 agent read the `--max-tokens 6000` text and another read the end of the raw log, cut to the same number of tokens. This ran before the color code fix.
+
+| Build | `--max-tokens 6000` | End of the raw log |
+|---|---|---|
+| Next.js, push denied | found | found |
+| Node.js, debugger timeout | found | found |
+| Hibernate, failed test | found | not found |
+| Airflow, 3 TypeScript errors | found | not found |
+| Rust, assembly test | found | only the test name |
+| CPython, Tcl emoji test | partly | partly, with line numbers |
+| **Cause found** | **5 of 6** | **2 of 6** |
+
+This is one run on six builds. The answers were compared with the benchmark's answer key by someone who knew which text each came from. In the CPython log the reader did not see that the line numbers were among the packed values.

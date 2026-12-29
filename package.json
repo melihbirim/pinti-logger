@@ -24,6 +24,7 @@
   },
   "exports": {
     ".": "./src/encode.js",
+    "./fit": "./src/fit.js",
     "./pino": "./src/pino.js",
     "./winston": "./src/winston.js"
   },
@@ -36,6 +37,7 @@
     "src/core.wasm",
     "src/core.workerd.js",
     "src/cli.js",
+    "src/fit.js",
     "src/pino.js",
     "src/recorder.js",
     "src/winston.js"
